@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Arch · Arquitetura</title>
+<!--
+  Como atualizar: edite só os blocos que mudaram e a linha "Atualizado em" no cabeçalho.
+  Este documento mostra o estado atual do que está definido; não guarda histórico.
+  Para ver o que mudou entre versões, use o diff do Git.
+-->
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1c2230; --muted: #5a6376; --line: #e2e0d6;
+    --soft: #efede5; --accent: #0f766e;
+    --z-entrada: #6366f1; --z-escrita: #0d9488; --z-msg: #db2777; --z-leitura: #2563eb;
+    --z-integ: #ea580c; --z-carga: #7c3aed; --z-rt: #4d7c0f;
+    --ok: #15803d; --ado: #1d4ed8; --def: #a16207;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141b; --card: #1a1f2a; --ink: #e8ebf2; --muted: #9ba5b8; --line: #2a3142;
+      --soft: #212838; --accent: #2dd4bf;
+      --z-entrada: #818cf8; --z-escrita: #2dd4bf; --z-msg: #f472b6; --z-leitura: #60a5fa;
+      --z-integ: #fb923c; --z-carga: #a78bfa; --z-rt: #a3e635;
+      --ok: #4ade80; --ado: #93c5fd; --def: #fcd34d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+  code { background: var(--soft); padding: .1em .38em; border-radius: 6px; }
+
+  header.top { max-width: 1120px; margin: 0 auto; padding: 44px 24px 8px; }
+  header.top h1 { margin: 0 0 6px; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; }
+  header.top p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .meta { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--muted); }
+  .pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 12px; }
+
+  nav.sticky {
+    position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  nav.sticky .in { max-width: 1120px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 6px; flex-wrap: wrap; }
+  nav.sticky a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 8px; }
+  nav.sticky a:hover { background: var(--soft); color: var(--ink); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 8px 24px 80px; }
+  section { margin-top: 52px; }
+  section > h2 { font-size: 26px; letter-spacing: -.01em; margin: 0 0 6px; }
+  section > .lead { color: var(--muted); margin: 0 0 20px; max-width: 75ch; }
+  h3 { font-size: 17px; margin: 28px 0 10px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+  /* resumo */
+  .resumo { display: grid; gap: 10px; counter-reset: r; }
+  .resumo li { list-style: none; display: flex; gap: 14px; align-items: flex-start; }
+  .resumo li::before {
+    counter-increment: r; content: counter(r); flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 14px; margin-top: 1px;
+  }
+  .resumo { padding: 0; margin: 0; }
+
+  /* legenda e selos */
+  .legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid; vertical-align: middle; white-space: nowrap; }
+  .t-ok  { color: var(--ok);  border-color: color-mix(in srgb, var(--ok) 45%, transparent);  background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .t-def { color: var(--def); border-color: color-mix(in srgb, var(--def) 45%, transparent); background: color-mix(in srgb, var(--def) 12%, transparent); }
+
+  /* zonas */
+  .zona { border-left: 5px solid var(--c); padding: 0; overflow: hidden; }
+  .zona > header { padding: 14px 20px 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .zona > header h3 { margin: 0; color: var(--c); font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+  .zona > header span { color: var(--muted); font-size: 14px; }
+  .comp { padding: 12px 20px; border-top: 1px dashed var(--line); }
+  .comp h4 { margin: 0 0 3px; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .comp h4 small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .comp p { margin: 0; color: var(--muted); font-size: 15px; }
+  .z-entrada { --c: var(--z-entrada); } .z-escrita { --c: var(--z-escrita); } .z-msg { --c: var(--z-msg); }
+  .z-leitura { --c: var(--z-leitura); } .z-integ { --c: var(--z-integ); } .z-carga { --c: var(--z-carga); } .z-rt { --c: var(--z-rt); }
+
+  /* quem (chips) */
+  .chip {
+    display: inline-block; font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 8px; white-space: nowrap;
+    color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  }
+
+  /* tabelas */
+  .tw { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 14px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--soft); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.n { width: 44px; color: var(--muted); font-weight: 700; }
+  .ev { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13.5px; }
+
+  /* árvore */
+  .arvore { padding: 0; margin: 0; }
+  .arvore ul { list-style: none; margin: 0; padding-left: 22px; border-left: 2px solid var(--line); margin-left: 8px; }
+  .arvore > ul { border-left: 0; padding-left: 0; margin-left: 0; }
+  .arvore details > summary { cursor: pointer; padding: 4px 8px; border-radius: 8px; list-style: none; display: flex; gap: 8px; align-items: center; }
+  .arvore details > summary::-webkit-details-marker { display: none; }
+  .arvore details > summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .15s; }
+  .arvore details[open] > summary::before { transform: rotate(90deg); }
+  .arvore summary:hover, .arvore .folha:hover { background: var(--soft); }
+  .arvore .folha { padding: 4px 8px 4px 28px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
+  .niv { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 1px 7px; border-radius: 6px; color: var(--bg); }
+  .n-fundo { background: var(--z-entrada); } .n-programa { background: var(--z-escrita); }
+  .n-produto { background: var(--z-integ); } .n-modalidade { background: var(--z-carga); }
+  .contagem { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .contagem div { background: var(--soft); border-radius: 10px; padding: 8px 14px; font-size: 14px; color: var(--muted); }
+  .contagem b { display: block; font-size: 22px; color: var(--ink); line-height: 1.1; }
+
+  /* herança (tabela de exemplo) */
+  td.def  { background: color-mix(in srgb, var(--z-integ) 18%, transparent); font-weight: 600; }
+  td.her  { color: var(--muted); }
+  td.efe  { background: color-mix(in srgb, var(--z-escrita) 16%, transparent); font-weight: 600; }
+
+  /* ciclo de vida */
+  .ciclo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 4px 0 14px; }
+  .etapa { position: relative; background: var(--card); border: 1px solid var(--line); padding: 14px 16px 14px 22px; }
+  .etapa:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .etapa:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+  .etapa + .etapa { margin-left: -1px; }
+  .etapa h4 { margin: 0 0 4px; font-size: 17px; color: var(--accent); }
+  .etapa small { color: var(--muted); display: block; font-size: 14px; }
+  .etapa .n { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .06em; }
+
+  ul.limpa { padding-left: 20px; margin: 6px 0; }
+  ul.limpa li { margin: 4px 0; }
+  .nota { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 24px 60px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 640px) {
+    .etapa:first-child, .etapa:last-child { border-radius: 0; }
+    .etapa + .etapa { margin-left: 0; margin-top: -1px; }
+    th, td { padding: 8px 10px; }
+  }
+
+  /* fluxo animado */
+  .anim { padding: 16px 18px 14px; }
+  .anim-abas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .anim-abas button, .anim-barra button {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--soft); border: 1px solid var(--line);
+    border-radius: 10px; padding: 6px 12px; cursor: pointer;
+  }
+  .anim-abas button:hover, .anim-barra button:hover { border-color: var(--accent); }
+  .anim-abas button[aria-selected="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .anim-barra button.principal { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; min-width: 112px; }
+  .anim-palco { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .anim-palco svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: inherit; }
+  .anim-zonas { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
+  .anim-legenda {
+    margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--soft); min-height: 3.4em;
+    font-size: 15px;
+  }
+  .anim-legenda b { color: var(--accent); }
+  .anim-barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .anim-barra label { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
+  .anim-barra select { font: inherit; font-size: 14px; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
+  .anim-passos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .anim-passos button {
+    font: inherit; font-size: 13px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+    background: var(--card); color: var(--muted); border: 1px solid var(--line);
+  }
+  .anim-passos button.feito { background: var(--soft); color: var(--ink); }
+  .anim-passos button.atual { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
+
+  #anim-svg .aresta { fill: none; stroke: color-mix(in srgb, var(--muted) 38%, transparent); stroke-width: 2; stroke-linejoin: round; }
+  #anim-svg .aresta.on { stroke: var(--c); stroke-width: 3.2; }
+  #anim-svg .no rect.caixa { fill: var(--card); stroke: var(--c); stroke-width: 2; }
+  #anim-svg .no rect.faixa { fill: var(--c); }
+  #anim-svg .no.ativo rect.caixa { fill: color-mix(in srgb, var(--c) 14%, var(--card)); }
+  #anim-svg .no text.nome { fill: var(--ink); font-size: 14.5px; font-weight: 700; }
+  #anim-svg .no text.sub { fill: var(--muted); font-size: 11.5px; }
+  #anim-svg .no .int { transform-box: fill-box; transform-origin: center; }
+  #anim-svg .no.pulsa .int { animation: anim-pulso .7s ease-out; }
+  #anim-svg .rotulo { fill: var(--muted); font-size: 11px; font-style: italic; }
+  #anim-svg .ponto { fill: var(--c); }
+  #anim-svg .ponto.cabeca { stroke: var(--card); stroke-width: 2; }
+  @keyframes anim-pulso { 0% { transform: scale(1); } 35% { transform: scale(1.09); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #anim-svg .no.pulsa .int { animation: none; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Event Arch</h1>
+  <p>Teste arquitetural de um sistema de contratos hierárquicos, com Event Sourcing, CQRS e integrações simuladas. Este documento mostra o que está definido até agora.</p>
+  <div class="meta">
+    <span class="pill">Atualizado em 28/11/2026</span>
+    <span class="pill">Go · Kotlin (Spring Batch) · React</span>
+    <span class="pill">Em implementação</span>
+  </div>
+</header>
+
+<nav class="sticky"><div class="in">
+  <a href="#resumo">Resumo</a>
+  <a href="#mapa">Componentes</a>
+  <a href="#animacao">Fluxo animado</a>
+  <a href="#fluxos">Fluxos</a>
+  <a href="#dominio">Domínio</a>
+  <a href="#heranca">Fluxos e herança</a>
+  <a href="#ciclo">Ciclo de vida</a>
+  <a href="#mensagens">Comandos e eventos</a>
+  <a href="#definicoes">Definições</a>
+  <a href="#roteiro">Roteiro</a>
+  <a href="#repo">Repositório</a>
+</div></nav>
+
+<main>
+
+<!-- ============ RESUMO ============ -->
+<section id="resumo">
+  <h2>Resumo</h2>
+  <p class="lead">A ideia central em cinco pontos.</p>
+  <ol class="resumo">
+    <li><div><b>O Contrato é identificado por um caminho completo</b>: fundo, programa, produto, modalidade, mais o número que vem em cada linha do arquivo de carga.</div></li>
+    <li><div><b>A hierarquia herda configuração.</b> Um nó novo só registra o que é diferente do pai. O fundo define o padrão de tudo abaixo dele.</div></li>
+    <li><div><b>Cada ramo pode ter o seu fluxo.</b> Os fluxos são combinações versionadas de etapas, e um nó aponta para um deles ou herda o do pai. Ramos diferentes podem ter mais etapas, menos etapas ou enablers próprios.</div></li>
+    <li><div><b>Cada agregado tem um único escritor.</b> A API (Go) grava os eventos do catálogo. O Spring Batch (Kotlin) processa o ciclo de vida dos contratos, em volume, e grava os eventos deles. A leitura fica num modelo separado (CQRS).</div></li>
+    <li><div><b>Os enablers (sistemas externos) são simulados</b>: esperam um tempo e devolvem um texto fictício de sucesso ou falha, conforme o código de retorno (<code>cd_retorno</code>) do contrato. Os contratos de teste entram por carga de arquivo num bucket.</div></li>
+  </ol>
+</section>
+
+<!-- ============ MAPA ============ -->
+<section id="mapa">
+  <h2>Mapa de componentes</h2>
+  <p class="lead">Cada cor é uma zona de responsabilidade, usada também nos fluxos abaixo.</p>
+  <div class="legenda">
+    <span><span class="tag t-ok">definido</span> decidido e fechado</span>
+    <span><span class="tag t-def">a definir</span> escolha ainda aberta</span>
+  </div>
+
+  <div class="grid g2">
+
+    <div class="card zona z-entrada">
+      <header><h3>Entrada</h3><span>quem inicia as coisas</span></header>
+      <div class="comp"><h4>Front <small>React · micro-frontends</small> <span class="tag t-ok">definido</span></h4>
+        <p>Tela de <b>solicitação</b> (o usuário escolhe contratos de um mesmo fluxo, monta o cenário e inicia o fluxo) e <b>dashboard</b> (acompanha o andamento e o progresso das cargas).</p></div>
+      <div class="comp"><h4>BFF <small>Go</small> <span class="tag t-ok">definido</span></h4>
+        <p>Cuida de <b>autenticação e autorização</b> e entrega o progresso ao front por <b>SSE</b>. Sem regra de negócio.</p></div>
+    </div>
+
+    <div class="card zona z-escrita">
+      <header><h3>API e Event Store</h3><span>catálogo e consultas</span></header>
+      <div class="comp"><h4>API <small>Go</small> <span class="tag t-ok">definido</span></h4>
+        <p>Recebe do front, por REST, a requisição que <b>inicia o fluxo</b> dos contratos, valida e a envia à Integração por REST. Atende as <b>leituras</b> e cadastra o catálogo por comandos. É a única que grava os eventos do catálogo.</p></div>
+      <div class="comp"><h4>Event Store <small>PostgreSQL</small> <span class="tag t-ok">definido</span></h4>
+        <p>Fonte da verdade. Um stream por agregado. A API grava os do catálogo e o Spring Batch grava os dos contratos. Concorrência otimista por versão do stream, e eventos em JSON com tipo e versão.</p></div>
+    </div>
+
+    <div class="card zona z-msg">
+      <header><h3>Mensageria</h3><span>como as mensagens circulam</span></header>
+      <div class="comp"><h4>Kafka <span class="tag t-ok">definido</span></h4>
+        <p>A Integração publica mensagens em <b>Avro</b>, e o Spring Batch as consome. Os eventos de domínio são <b>JSON</b> com tipo e versão e chegam à Projection. A publicação a partir do Event Store é feita por <b>Outbox com Debezium</b> (CDC), usando o stream como chave. Nomes dos tópicos: <span class="tag t-def">a definir</span></p></div>
+      <div class="comp"><h4>Schema Registry <span class="tag t-ok">definido</span></h4>
+        <p>Guarda os esquemas Avro das mensagens da Integração, o contrato entre Go e Kotlin.</p></div>
+    </div>
+
+    <div class="card zona z-integ">
+      <header><h3>Integração</h3><span>a porta de entrada</span></header>
+      <div class="comp"><h4>Integração <small>Go</small> <span class="tag t-ok">definido</span></h4>
+        <p><b>Valida</b> as entradas (por exemplo, o layout do arquivo posicional), recebe <b>REST</b> (inclusive a chamada vinda da API) e <b>arquivos posicionais</b> (pelo bucket) e <b>converte tudo para mensagens Avro no Kafka</b>. Webhook fica para depois.</p></div>
+      <div class="comp"><h4>Bucket S3 + fila SQS <small>AWS Emulator</small> <span class="tag t-ok">definido</span></h4>
+        <p>O arquivo cai no bucket e o S3 avisa por uma fila de notificação. O prefixo da chave indica o nó do catálogo e a máscara do nome indica o layout.</p></div>
+    </div>
+
+    <div class="card zona z-carga">
+      <header><h3>Processamento</h3><span>Kotlin · o motor dos contratos</span></header>
+      <div class="comp"><h4>Spring Batch <small>Kotlin · Spring Boot · JVM 25 · Gradle</small> <span class="tag t-ok">definido</span></h4>
+        <p>É o <b>motor de fluxos</b>: consome as mensagens do Kafka e executa as etapas do fluxo de cada contrato, pensado para grande volume. Resolve e fixa o fluxo pela hierarquia, chama os enablers, grava os eventos do contrato no Event Store e publica o progresso. Também lê os arquivos de carga em chunks.</p></div>
+      <div class="comp"><h4>Enablers simulados <small>REST · arquivo</small> <span class="tag t-ok">definido</span></h4>
+        <p>Os sistemas externos, um por implementação de etapa, chamados pelo Spring Batch. Os canais são REST ou arquivo. Respondem só sucesso ou falha, em texto.</p></div>
+    </div>
+
+    <div class="card zona z-leitura">
+      <header><h3>Leitura (CQRS)</h3><span>consultas rápidas</span></header>
+      <div class="comp"><h4>Projection <small>Go</small> <span class="tag t-ok">definido</span></h4>
+        <p>Consome os eventos (do catálogo e dos contratos) e monta o modelo de leitura. Para o catálogo, calcula a <b>configuração efetiva</b> de cada nó.</p></div>
+      <div class="comp"><h4>Banco de leitura <small>MongoDB</small> <span class="tag t-ok">definido</span></h4>
+        <p>Guarda a configuração efetiva e a visão dos contratos para consulta.</p></div>
+    </div>
+
+    <div class="card zona z-rt">
+      <header><h3>Tempo real</h3><span>acompanhar o progresso</span></header>
+      <div class="comp"><h4>Redis Stream → BFF → SSE <span class="tag t-ok">definido</span></h4>
+        <p>O progresso é efêmero: o Spring Batch publica no Redis Stream, o BFF lê e entrega ao dashboard por SSE. Não vira evento de domínio.</p></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ FLUXO ANIMADO ============ -->
+<section id="animacao">
+  <h2>Fluxo animado</h2>
+  <p class="lead">Veja o dado andando pelos componentes. Escolha um fluxo e use os controles para pausar, voltar ou avançar passo a passo.</p>
+
+  <div class="card anim">
+    <div class="anim-abas" id="anim-abas" role="tablist" aria-label="Escolha o fluxo"></div>
+    <div class="anim-palco">
+      <svg id="anim-svg" viewBox="0 -20 1060 510" role="img" aria-label="Organograma animado dos componentes e do caminho do dado"></svg>
+    </div>
+    <div class="anim-zonas">
+      <span class="chip z-entrada">Entrada</span>
+      <span class="chip z-escrita">API e Event Store</span>
+      <span class="chip z-msg">Mensageria</span>
+      <span class="chip z-integ">Integração</span>
+      <span class="chip z-carga">Processamento</span>
+      <span class="chip z-leitura">Leitura</span>
+      <span class="chip z-rt">Tempo real</span>
+    </div>
+    <div class="anim-legenda" id="anim-legenda" aria-live="polite"></div>
+    <div class="anim-barra">
+      <button type="button" id="anim-ant">◀ Anterior</button>
+      <button type="button" id="anim-play" class="principal">⏸ Pausar</button>
+      <button type="button" id="anim-prox">Próximo ▶</button>
+      <button type="button" id="anim-reiniciar">↺ Reiniciar</button>
+      <label>Velocidade
+        <select id="anim-vel">
+          <option value="0.5">0,5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="anim-repetir" checked> Repetir</label>
+    </div>
+    <div class="anim-passos" id="anim-passos"></div>
+    <p class="nota">O ponto mostra o sentido do dado. O pulso num componente indica que ele acabou de receber algo. Quando dois pontos andam juntos, as duas coisas acontecem ao mesmo tempo.</p>
+  </div>
+</section>
+
+<!-- ============ FLUXOS ============ -->
+<section id="fluxos">
+  <h2>Fluxos</h2>
+  <p class="lead">Os três caminhos principais, passo a passo.</p>
+
+  <h3>1 · Cadastrar no catálogo</h3>
+  <div class="tw"><table>
+    <tr><th>#</th><th>Quem</th><th>O que acontece</th><th>Mensagem</th></tr>
+    <tr><td class="n">1</td><td><span class="chip z-entrada">Usuário ou seed</span></td><td>Envia o cadastro de um fundo, já com o primeiro programa, produto e modalidade e com o fluxo e a carga do fundo. Os fluxos são cadastrados antes, com <code>CadastrarFluxo</code>.</td><td class="ev">CadastrarFundo</td></tr>
+    <tr><td class="n">2</td><td><span class="chip z-escrita">API</span></td><td>Valida: nascimento mínimo, fundo com fluxo e carga, códigos únicos entre irmãos e fluxo existente.</td><td></td></tr>
+    <tr><td class="n">3</td><td><span class="chip z-escrita">Event Store</span></td><td>Grava os eventos de nascimento dos 4 nós numa única transação.</td><td class="ev">FundoCadastrado · ProgramaCadastrado · ProdutoCadastrado · ModalidadeCadastrada</td></tr>
+    <tr><td class="n">4</td><td><span class="chip z-msg">Kafka</span></td><td>O Debezium lê o log do Postgres e publica os eventos no Kafka, para quem precisa reagir.</td><td></td></tr>
+    <tr><td class="n">5</td><td><span class="chip z-leitura">Projection</span></td><td>Calcula a configuração efetiva de cada nó, com a origem de cada valor, e grava no banco de leitura.</td><td></td></tr>
+  </table></div>
+
+  <h3>2 · Iniciar o fluxo de um contrato</h3>
+  <div class="tw"><table>
+    <tr><th>#</th><th>Quem</th><th>O que acontece</th><th>Mensagem</th></tr>
+    <tr><td class="n">1</td><td><span class="chip z-entrada">Front</span></td><td>O usuário escolhe contratos de um mesmo fluxo, marca sucesso ou falha em cada etapa e inicia. O código de retorno viaja com a requisição.</td><td class="ev">requisição de início</td></tr>
+    <tr><td class="n">2</td><td><span class="chip z-entrada">BFF</span></td><td>Autentica e autoriza, e repassa para a API.</td><td></td></tr>
+    <tr><td class="n">3</td><td><span class="chip z-escrita">API</span></td><td>Recebe por REST, valida e chama a Integração por REST.</td><td></td></tr>
+    <tr><td class="n">4</td><td><span class="chip z-integ">Integração</span></td><td>Valida o formato, converte para uma mensagem Avro e publica no Kafka. Responde 202 à API, sem esperar o processamento.</td><td class="ev">mensagem no Kafka</td></tr>
+    <tr><td class="n">5</td><td><span class="chip z-carga">Spring Batch</span></td><td>Consome a mensagem, resolve o fluxo do caminho (por herança), o fixa no contrato e começa pela primeira etapa.</td><td></td></tr>
+    <tr><td class="n">6</td><td><span class="chip z-carga">Enabler simulado</span></td><td>O enabler da etapa é chamado e responde sucesso ou falha, conforme a posição do <code>cd_retorno</code>.</td><td></td></tr>
+    <tr><td class="n">7</td><td><span class="chip z-carga">Spring Batch</span></td><td>Grava o resultado na timeline do contrato, publica o progresso e segue para a próxima etapa (ou para, se falhou).</td><td class="ev">EtapaConcluida · EtapaFalhou</td></tr>
+    <tr><td class="n">8</td><td><span class="chip z-leitura">Projection</span></td><td>Atualiza o banco de leitura, e o dashboard mostra o novo estado.</td><td></td></tr>
+  </table></div>
+  <p class="nota">Os passos 6 e 7 se repetem para cada etapa do fluxo. Quando todas dão sucesso, o Spring Batch <b>liquida</b> o contrato sozinho.</p>
+
+  <h3>3 · Carga por arquivo</h3>
+  <div class="tw"><table>
+    <tr><th>#</th><th>Quem</th><th>O que acontece</th><th>Mensagem</th></tr>
+    <tr><td class="n">1</td><td><span class="chip z-integ">Bucket</span></td><td>O arquivo cai com o prefixo do caminho (por exemplo, <code>F1/P1/...</code>) e o nome segue a máscara do layout.</td><td></td></tr>
+    <tr><td class="n">2</td><td><span class="chip z-integ">S3 → SQS</span></td><td>O S3 coloca a notificação de objeto criado na fila. A entrega é pelo menos uma vez, então pode repetir.</td><td></td></tr>
+    <tr><td class="n">3</td><td><span class="chip z-integ">Integração</span></td><td>Identifica o nó pelo prefixo e o layout pela máscara, e valida a estrutura do arquivo.</td><td></td></tr>
+    <tr><td class="n">4</td><td><span class="chip z-integ">Integração</span></td><td>Publica uma mensagem Avro leve, só com o link do arquivo. O conteúdo nunca viaja pelo Kafka.</td><td class="ev">ArquivoRecebido</td></tr>
+    <tr><td class="n">5</td><td><span class="chip z-carga">Spring Batch</span></td><td>Consome <code>ArquivoRecebido</code>, resolve a configuração efetiva, fixa-a para o arquivo e lê o arquivo do bucket em chunks, no layout configurado.</td><td></td></tr>
+    <tr><td class="n">6</td><td><span class="chip z-carga">Spring Batch</span></td><td>Cada linha vira eventos no stream do contrato. O caminho e o número vêm da própria linha, e contratos que já existem são tratados como duplicados.</td><td class="ev">eventos de carga</td></tr>
+    <tr><td class="n">7</td><td><span class="chip z-rt">Redis → BFF → Front</span></td><td>Durante a leitura, o Spring Batch publica o progresso no Redis Stream. O BFF o entrega ao dashboard por SSE.</td><td></td></tr>
+  </table></div>
+  <p class="nota">A validação linha a linha, com quarentena das linhas inválidas, fica para uma fase futura. Retomada após falha e formato do arquivo ainda serão definidos.</p>
+</section>
+
+<!-- ============ DOMÍNIO ============ -->
+<section id="dominio">
+  <h2>Domínio</h2>
+  <p class="lead">O catálogo é uma árvore de quatro níveis fixos. O Contrato aponta para um caminho completo dessa árvore.</p>
+
+  <div class="grid g2">
+    <div>
+      <h3 style="margin-top:0">Catálogo de teste</h3>
+      <div class="contagem">
+        <div><b>2</b>fundos</div><div><b>4</b>programas</div><div><b>8</b>produtos</div><div><b>16</b>modalidades</div>
+      </div>
+      <div class="card" style="padding:12px 10px">
+        <div class="arvore" id="arvore"></div>
+      </div>
+      <p class="nota">Os fluxos de cada nó e a configuração efetiva de cada modalidade estão em <code>docs/catalogo-de-teste.md</code>.</p>
+    </div>
+
+    <div>
+      <h3 style="margin-top:0">Regras do catálogo</h3>
+      <div class="card">
+        <ul class="limpa">
+          <li><b>Nascimento mínimo.</b> Um fundo novo nasce com 1 programa, 1 produto e 1 modalidade. Um programa novo nasce com 1 produto e 1 modalidade. Um produto novo nasce com 1 modalidade.</li>
+          <li><b>Comando único, transação única.</b> Esses nós nascem juntos, no mesmo commit.</li>
+          <li><b>O fundo define o fluxo e a carga.</b> É o padrão de todo mundo que não define nada.</li>
+          <li><b>Cada nó é seu próprio agregado</b>, com referência ao pai. O Contrato é outro agregado.</li>
+          <li><b>Códigos únicos entre irmãos.</b> O programa P1 do fundo 1 e o P1 do fundo 2 são nós diferentes.</li>
+        </ul>
+      </div>
+      <h3>Identidade do contrato</h3>
+      <div class="card">
+        <p style="margin:0 0 8px">Um contrato é identificado por cinco campos:</p>
+        <p style="margin:0"><span class="chip z-entrada">fundo</span> <span class="chip z-escrita">programa</span> <span class="chip z-integ">produto</span> <span class="chip z-carga">modalidade</span> <span class="chip z-leitura">número</span></p>
+        <p class="nota">O número é um inteiro que vem em cada linha do arquivo de carga e é único dentro da modalidade. O sistema não o gera.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HERANÇA ============ -->
+<section id="heranca">
+  <h2>Fluxos e herança</h2>
+  <p class="lead">Cada ramo da hierarquia pode ter um processamento próprio: mais etapas, menos etapas ou enablers que os outros não têm. Nada disso exige código novo, só cadastro. E um nó novo herda o que o pai definiu.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">Registro de etapas <small style="color:var(--muted);font-weight:500">código</small></h3>
+      <p class="nota" style="margin-top:0">O que o motor sabe executar. Vive no Spring Batch, e a API conhece os nomes para validar.</p>
+      <div class="tw" style="border:0"><table>
+        <tr><th>Etapa</th><th>Implementações</th></tr>
+        <tr><td><b>solicitar</b></td><td><code>rest</code> · <code>arquivo</code></td></tr>
+        <tr><td><b>pagar</b></td><td><code>rest</code> · <code>arquivo</code></td></tr>
+        <tr><td><b>recuperar</b></td><td><code>parcelado/v1</code> · <code>parcelado/v2</code> · <code>parcela-unica</code></td></tr>
+        <tr><td><b>antifraude</b></td><td><code>analise/v1</code></td></tr>
+        <tr><td><b>notificar</b></td><td><code>rest</code></td></tr>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Biblioteca de fluxos <small style="color:var(--muted);font-weight:500">dados</small></h3>
+      <p class="nota" style="margin-top:0">Combinações das etapas, com nome e versão. Cadastrados por comando e imutáveis: mudar é criar uma versão nova.</p>
+      <div class="tw" style="border:0"><table>
+        <tr><th>Fluxo</th><th>Etapas</th></tr>
+        <tr><td><code>padrao/v1</code></td><td>solicitar(rest) → pagar(rest) → recuperar(parcelado/v1)</td></tr>
+        <tr><td><code>padrao/v2</code></td><td>solicitar(rest) → pagar(rest) → recuperar(parcelado/v2)</td></tr>
+        <tr><td><code>arquivo/v1</code></td><td>solicitar(arquivo) → pagar(arquivo) → recuperar(parcela-unica)</td></tr>
+        <tr><td><code>antifraude/v1</code></td><td>solicitar(rest) → antifraude → pagar(arquivo) → notificar(rest) → recuperar(parcela-unica)</td></tr>
+        <tr><td><code>pagamento-direto/v1</code></td><td>solicitar(arquivo) → pagar(rest)</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3 style="margin-top:0">Como a herança funciona</h3>
+      <ul class="limpa">
+        <li>Cada nó tem duas configurações herdáveis: o <b>fluxo</b> (aponta para nome e versão) e a <b>carga</b> (layout e tratamento do arquivo).</li>
+        <li><b>O fundo define as duas.</b> É o padrão de tudo abaixo.</li>
+        <li><b>O override vence.</b> Quem define o seu mantém quando o pai muda.</li>
+        <li><b>Fluxo inteiro.</b> Um nó não insere nem tira etapas do fluxo do pai: aponta para outro fluxo.</li>
+        <li><b>Dinâmica.</b> Se o fundo aponta para outro fluxo, quem herda muda junto. Uma versão nova de um fluxo não muda quem aponta para a anterior.</li>
+        <li><b>Fluxo linear.</b> Ramificações e etapas em paralelo ficam para depois.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Fixado no contrato</h3>
+      <ul class="limpa">
+        <li>O fluxo é resolvido e <b>fixado quando o fluxo do contrato começa</b>, e fica registrado no evento <code>FluxoIniciado</code> com etapas, versão e a posição do catálogo usada.</li>
+        <li>Um contrato <b>nunca muda de fluxo no meio</b>, mesmo que o nó passe a apontar para outro.</li>
+        <li>A carga é fixada na chegada de cada arquivo.</li>
+        <li>O motor lê o catálogo do <b>Event Store</b>. O MongoDB mostra a configuração efetiva, mas não decide nada.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Exemplo (do catálogo de teste)</h3>
+  <div class="tw"><table>
+    <tr><th>Configuração</th><th>F1</th><th>F1-P1</th><th>F1-P1-PR2</th><th>F1-P1-PR2-M1</th><th>Efetivo em M1</th></tr>
+    <tr><td><b>Fluxo</b></td><td class="def">padrao/v1</td><td class="her">herda</td><td class="def">antifraude/v1</td><td class="her">herda</td><td class="efe">antifraude/v1, vindo de PR2</td></tr>
+    <tr><td><b>Carga</b></td><td class="def">posicional/v1</td><td class="her">herda</td><td class="her">herda</td><td class="her">herda</td><td class="efe">posicional/v1, vinda de F1</td></tr>
+  </table></div>
+  <p class="nota">Operações do catálogo: <b>DefinirFluxo</b> e <b>DefinirCarga</b> criam ou trocam um override. <b>RemoverFluxo</b> e <b>RemoverCarga</b> apagam o override, e o nó volta a seguir o pai. Definir igual ao pai não é o mesmo que herdar. No fundo só se pode trocar, nunca remover.</p>
+</section>
+
+<!-- ============ CICLO ============ -->
+<section id="ciclo">
+  <h2>Ciclo de vida do contrato</h2>
+  <p class="lead">O contrato entra pela carga e, quando o usuário inicia, percorre as etapas do seu fluxo, uma por vez. Tudo fica registrado como uma timeline de eventos.</p>
+  <div class="ciclo">
+    <div class="etapa"><span class="n">ENTRADA</span><h4>Carregado</h4><small>O contrato chega pela carga de arquivo.</small></div>
+    <div class="etapa"><span class="n">INÍCIO</span><h4>Fluxo iniciado</h4><small>O motor resolve e fixa o fluxo do contrato.</small></div>
+    <div class="etapa"><span class="n">ETAPAS 1…N</span><h4>Em andamento</h4><small>Cada etapa chama o seu enabler. A primeira falha para o fluxo.</small></div>
+    <div class="etapa"><span class="n">FIM</span><h4>Liquidado</h4><small>Acontece sozinho, quando todas as etapas dão sucesso.</small></div>
+  </div>
+  <p class="nota"><b>Estados:</b> Carregado, Em andamento (etapa X), Falhou na etapa X e Liquidado. Não há nova tentativa automática: o contrato fica no estado de falha.</p>
+  <p class="nota"><b>Código de retorno (<code>cd_retorno</code>):</b> uma posição por etapa do fluxo, <code>0</code> sucesso e <code>1</code> falha. Posições que faltam contam como sucesso. Exemplo: em <code>antifraude/v1</code>, <code>01000</code> falha na antifraude.</p>
+</section>
+
+<!-- ============ MENSAGENS ============ -->
+<section id="mensagens">
+  <h2>Comandos e eventos</h2>
+  <p class="lead">Os comandos e eventos do catálogo estão definidos. Os do contrato são uma proposta.</p>
+
+  <h3 style="margin-top:0">Catálogo</h3>
+  <div class="tw"><table>
+    <tr><th>Comando</th><th>Evento</th><th>Observação</th></tr>
+    <tr><td class="ev">CadastrarFundo</td><td class="ev">FundoCadastrado<br>ProgramaCadastrado<br>ProdutoCadastrado<br>ModalidadeCadastrada</td><td>Cria o nó com seus filhos mínimos, numa transação. O evento do fundo já contém o fluxo e a carga do fundo.</td></tr>
+    <tr><td class="ev">CadastrarPrograma</td><td class="ev">ProgramaCadastrado<br>ProdutoCadastrado<br>ModalidadeCadastrada</td><td>Programa novo, com 1 produto e 1 modalidade.</td></tr>
+    <tr><td class="ev">CadastrarProduto</td><td class="ev">ProdutoCadastrado<br>ModalidadeCadastrada</td><td>Produto novo, com 1 modalidade.</td></tr>
+    <tr><td class="ev">CadastrarModalidade</td><td class="ev">ModalidadeCadastrada</td><td>Só a modalidade.</td></tr>
+    <tr><td class="ev">CadastrarFluxo</td><td class="ev">FluxoCadastrado</td><td>Nome, versão e etapas com implementação. Imutável depois de cadastrado.</td></tr>
+    <tr><td class="ev">DefinirFluxo</td><td class="ev">FluxoDefinido</td><td>O nó passa a apontar para um fluxo (nome e versão).</td></tr>
+    <tr><td class="ev">RemoverFluxo</td><td class="ev">FluxoRemovido</td><td>O nó volta a herdar o fluxo. Só abaixo do fundo.</td></tr>
+    <tr><td class="ev">DefinirCarga</td><td class="ev">CargaDefinida</td><td>Layout e tratamento do arquivo de carga do nó.</td></tr>
+    <tr><td class="ev">RemoverCarga</td><td class="ev">CargaRemovida</td><td>O nó volta a herdar a carga. Só abaixo do fundo.</td></tr>
+  </table></div>
+
+  <h3>Contrato <span class="tag t-def">nomes a confirmar</span></h3>
+  <div class="tw"><table>
+    <tr><th>Evento</th><th>Conteúdo</th></tr>
+    <tr><td class="ev">ContratoCarregado</td><td>Caminho, número e <code>cd_retorno</code> da linha do arquivo.</td></tr>
+    <tr><td class="ev">FluxoIniciado</td><td>Fluxo e versão, etapas resolvidas, posição do catálogo e <code>cd_retorno</code> usado.</td></tr>
+    <tr><td class="ev">EtapaConcluida</td><td>Etapa, implementação, resposta do enabler e tempo.</td></tr>
+    <tr><td class="ev">EtapaFalhou</td><td>Etapa, implementação, resposta do enabler e tempo.</td></tr>
+    <tr><td class="ev">ContratoLiquidado</td><td>Instante da liquidação.</td></tr>
+  </table></div>
+
+  <h3>Integração e carga</h3>
+  <div class="tw"><table>
+    <tr><th>Evento</th><th>Natureza</th><th>Conteúdo</th></tr>
+    <tr><td class="ev">ArquivoRecebido</td><td>integração</td><td>Tipo de carga, bucket, chave, tamanho, etag e a versão da configuração usada. Evento leve, só com o link.</td></tr>
+  </table></div>
+  <p class="nota">Eventos de integração dizem que algo chegou. Eventos de domínio dizem o que aconteceu com o contrato ou o catálogo.</p>
+  <p class="nota">O catálogo é escrito em Go e os contratos em Kotlin, então os eventos de domínio usam um formato neutro: JSON com tipo e versão no próprio evento. As mensagens que a Integração publica no Kafka usam Avro.</p>
+</section>
+
+<!-- ============ DEFINIÇÕES ============ -->
+<section id="definicoes">
+  <h2>Definições</h2>
+  <p class="lead">O que está decidido, agrupado por assunto.</p>
+  <div class="grid g2">
+
+    <div class="card">
+      <h3 style="margin-top:0">Domínio</h3>
+      <ul class="limpa">
+        <li>O Contrato é a árvore inteira, com 4 níveis fixos: fundo, programa, produto, modalidade.</li>
+        <li>Dois contextos, cada um com um único escritor: o catálogo em Go (API) e o processamento dos contratos em Kotlin (Spring Batch).</li>
+        <li>Identidade: o caminho completo mais o número do contrato.</li>
+        <li>Catálogo e Contrato são agregados separados. Cada nó do catálogo é um agregado.</li>
+        <li>Fluxos dinâmicos: cada nó aponta para um fluxo versionado da biblioteca ou herda o do pai. Fluxo linear, herdado por inteiro.</li>
+        <li>O fluxo é fixado no início do fluxo do contrato e nunca muda no meio.</li>
+        <li>Nascimento mínimo dos nós, em comando e transação únicos.</li>
+        <li>O fundo define o fluxo e a carga. É o padrão do que ninguém sobrescreve.</li>
+        <li>Sem dinheiro, juros ou parcelas: os enablers só devolvem um texto fictício.</li>
+        <li>O código de retorno (<code>cd_retorno</code>, uma posição por etapa do fluxo; <code>0</code> sucesso e <code>1</code> falha) define como os enablers respondem. O usuário monta o cenário escolhendo o resultado de cada etapa.</li>
+        <li>O catálogo é cadastrado por comandos e guardado como eventos. O JSON serve só para popular o ambiente de teste.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Integração e processamento</h3>
+      <ul class="limpa">
+        <li>Os enablers (sistemas externos) são simulados e respondem sucesso ou falha.</li>
+        <li>O Spring Batch (Kotlin) é o motor de fluxos: executa as etapas de cada contrato, por causa do volume, grava os eventos do contrato e chama os enablers.</li>
+        <li>A Integração (Go) recebe REST e arquivos posicionais, valida, e converte para mensagens Avro no Kafka. Webhook fica para depois.</li>
+        <li>O front faz as requisições à API por REST. A API as valida e chama a Integração por REST, que responde 202 depois de publicar no Kafka. A API também atende as leituras.</li>
+        <li>O BFF (Go) cuida de autenticação, autorização e SSE.</li>
+        <li>O front inicia o fluxo dos contratos. Os contratos entram antes, por carga.</li>
+        <li>A carga chega por bucket, com notificação S3 para SQS, no AWS Emulator.</li>
+        <li>O prefixo da chave do arquivo é o caminho do nó. A máscara do nome é o layout. O jeito de receber arquivo (a carga) varia por nó e é herdado como o fluxo.</li>
+        <li>Cada linha do arquivo traz: <code>contrato_id</code>, <code>fundo_id</code>, <code>programa_id</code>, <code>produto_id</code>, <code>modalidade_id</code> e <code>cd_retorno</code>.</li>
+        <li>A validação linha a linha, com quarentena das linhas inválidas, é uma funcionalidade futura.</li>
+        <li>Cenários pequenos e grandes entram por carga, para medir o desempenho.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Código</h3>
+      <ul class="limpa">
+        <li>O jeito idiomático de Go vem primeiro. Clean Architecture e DDD entram só onde não o contrariam.</li>
+        <li>Biblioteca padrão antes de dependência externa.</li>
+        <li>Pacotes por conceito de domínio, com os adaptadores como subpacotes.</li>
+        <li>Domínio em português, código técnico em inglês.</li>
+        <li>Cada arquivo escrito passa pela sua aprovação. Você escreve o código, e a revisão vem depois.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Documentação</h3>
+      <ul class="limpa">
+        <li>Decisões registradas como ADRs curtos em <code>docs/adr/</code>.</li>
+        <li>Catálogo de teste em <code>docs/catalogo-de-teste.md</code>: a árvore dos 30 nós, a biblioteca de fluxos e a configuração de cada nó.</li>
+        <li>Este documento reflete o estado atual das definições.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Infraestrutura</h3>
+      <ul class="limpa">
+        <li>Tudo é provisionado com Terraform.</li>
+        <li>Os serviços da AWS (bucket e fila) rodam no AWS Emulator, da própria AWS.</li>
+        <li>Os componentes rodam em Docker e em Kubernetes local (kind).</li>
+        <li>O EKS fica fora do escopo: o kind já cobre o Kubernetes e a nuvem real tem custo.</li>
+        <li>IAM é estudado à parte, num laboratório na AWS real com S3 e SQS, fora do sistema.</li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ ROTEIRO ============ -->
+<section id="roteiro">
+  <h2>Roteiro</h2>
+  <p class="lead">Do mais simples ao mais pesado, uma fatia por vez. O que ficou para depois está em <code>docs/backlog-futuro.md</code>.</p>
+  <div class="tw"><table>
+    <tr><th>Fase</th><th>O que entra</th><th>O que se aprende</th></tr>
+    <tr><td><b>0</b> · Estrutura</td><td><code>go.work</code>, rotas com <code>net/http</code> e <code>/health</code> em cada serviço Go, Dockerfiles, e o spike da infraestrutura local (kind, AWS Emulator e Terraform criando bucket, fila e notificação)</td><td>Layout de projeto em Go, módulos, Docker e Terraform</td></tr>
+    <tr><td><b>1</b> · Documentação <span class="tag t-ok">concluída</span></td><td>Catálogo de teste, enablers simulados, ADRs 001 a 006 e backlog</td><td>Modelar o domínio antes do código</td></tr>
+    <tr><td><b>2</b> · Domínio do catálogo</td><td>Nó, nível, fluxos e resolução da configuração efetiva, com testes de tabela</td><td>Structs, interfaces, erros e testes em Go</td></tr>
+    <tr><td><b>3</b> · Event Store e comandos</td><td>Tabela de eventos no Postgres, concorrência otimista, comandos do catálogo na API e o seed</td><td>Event Sourcing</td></tr>
+    <tr><td><b>4</b> · Publicação e leitura</td><td>Debezium no Kafka Connect, Kafka, Projection e MongoDB com a configuração efetiva</td><td>Outbox com CDC, CQRS</td></tr>
+    <tr><td><b>5</b> · Processamento do contrato</td><td>Projeto Spring Batch, estados do contrato, enablers simulados guiados pelo <code>cd_retorno</code></td><td>Spring Batch, eventos em Kotlin</td></tr>
+    <tr><td><b>6</b> · Entrada e carga</td><td>Integração (REST e posicional para Avro, com Schema Registry), bucket e notificação, leitura em chunks e gerador de arquivos de teste</td><td>Avro, leitura em streaming, concorrência em Go</td></tr>
+    <tr><td><b>7</b> · Tempo real e front</td><td>Progresso por Redis Stream e SSE, autenticação no BFF, tela de início do fluxo (montagem do cenário) e dashboard</td><td>Streaming até o cliente</td></tr>
+    <tr><td><b>8</b> · Observabilidade e RAG</td><td>Métricas, rastreamento entre serviços e a camada de RAG</td><td>Operar o sistema</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ REPOSITÓRIO ============ -->
+<section id="repo">
+  <h2>Estado do repositório</h2>
+  <p class="lead">O que existe hoje na pasta do projeto.</p>
+  <div class="grid g3">
+    <div class="card"><h3 style="margin-top:0"><code>app/api</code></h3><p style="margin:0;color:var(--muted)">Go com <code>/health</code>. Pastas de domínio, aplicação e infraestrutura criadas, ainda sem código.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>app/bff</code></h3><p style="margin:0;color:var(--muted)">Go com <code>/health</code>.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>app/integration</code></h3><p style="margin:0;color:var(--muted)">Apenas um programa de teste que escreve uma linha no log.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>app/batch</code> · <code>app/projection</code></h3><p style="margin:0;color:var(--muted)">Pastas vazias. O <code>batch</code> receberá o projeto Spring Batch em Kotlin, com Gradle (Kotlin DSL) e JVM 25.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>infra/aws-emulator</code></h3><p style="margin:0;color:var(--muted)">Dockerfile do AWS Emulator.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>infra/terraform</code></h3><p style="margin:0;color:var(--muted)">Pasta vazia.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>docs</code></h3><p style="margin:0;color:var(--muted)">Este documento, o catálogo de teste, os enablers simulados, os ADRs 001 a 006 e o backlog.</p></div>
+  </div>
+</section>
+
+</main>
+
+<footer>Event Arch · documento vivo. Mostra o estado atual das definições.</footer>
+
+<script>
+(function () {
+  // Árvore do catálogo de teste: 2 fundos × 2 programas × 2 produtos × 2 modalidades.
+  var NIVEIS = [
+    { rotulo: 'fundo', cls: 'n-fundo', sigla: 'F' },
+    { rotulo: 'programa', cls: 'n-programa', sigla: 'P' },
+    { rotulo: 'produto', cls: 'n-produto', sigla: 'PR' },
+    { rotulo: 'modalidade', cls: 'n-modalidade', sigla: 'M' }
+  ];
+  function no(nivel, codigo) {
+    var n = NIVEIS[nivel];
+    var rotulo = '<span class="niv ' + n.cls + '">' + n.rotulo + '</span><code>' + codigo + '</code>';
+    if (nivel === NIVEIS.length - 1) {
+      return '<li><div class="folha">' + rotulo + '</div></li>';
+    }
+    var filhos = '';
+    for (var i = 1; i <= 2; i++) {
+      filhos += no(nivel + 1, codigo + '-' + NIVEIS[nivel + 1].sigla + i);
+    }
+    // Abre fundos e programas; deixa produtos fechados para não ficar longo.
+    var aberto = nivel <= 1 ? ' open' : '';
+    return '<li><details' + aberto + '><summary>' + rotulo + '</summary><ul>' + filhos + '</ul></details></li>';
+  }
+  var html = '<ul>';
+  for (var f = 1; f <= 2; f++) html += no(0, 'F' + f);
+  html += '</ul>';
+  var el = document.getElementById('arvore');
+  if (el) el.innerHTML = html;
+})();
+</script>
+<script>
+(function () {
+  // ===== Fluxo animado =====
+  var NS = 'http://www.w3.org/2000/svg';
+  var W = 140, H = 56;
+
+  // Componentes (zona de cor, posição e rótulos)
+  var NOS = {
+    seed:   { x: 10,  y: 140, nome: 'Seed',          sub: 'comandos de teste',   z: 'z-entrada' },
+    front:  { x: 10,  y: 250, nome: 'Front',         sub: 'React',               z: 'z-entrada' },
+    bff:    { x: 190, y: 250, nome: 'BFF',           sub: 'Go',                  z: 'z-entrada' },
+    api:    { x: 370, y: 250, nome: 'API',           sub: 'Go',                  z: 'z-escrita' },
+    integ:  { x: 550, y: 250, nome: 'Integração',    sub: 'Go',                  z: 'z-integ' },
+    kafka:  { x: 730, y: 250, nome: 'Kafka',         sub: 'mensageria',          z: 'z-msg' },
+    batch:  { x: 910, y: 250, nome: 'Spring Batch',  sub: 'Kotlin',                z: 'z-carga' },
+    bucket: { x: 550, y: 140, nome: 'Bucket + fila', sub: 'S3 + SQS (emulator)', z: 'z-integ' },
+    mongo:  { x: 550, y: 36,  nome: 'MongoDB',       sub: 'leitura',             z: 'z-leitura' },
+    proj:   { x: 730, y: 36,  nome: 'Projection',    sub: 'Go',                  z: 'z-leitura' },
+    redis:  { x: 910, y: 36,  nome: 'Redis Stream',  sub: 'progresso',           z: 'z-rt' },
+    es:     { x: 550, y: 400, nome: 'Event Store',   sub: 'PostgreSQL',          z: 'z-escrita' },
+    enab:   { x: 910, y: 400, nome: 'Enablers',      sub: 'simulados',           z: 'z-carga' }
+  };
+
+  // Ligações (o caminho é desenhado de "a" para "b")
+  var ARESTAS = [
+    { a: 'front',  b: 'bff',    d: 'M150,278 L190,278' },
+    { a: 'bff',    b: 'api',    d: 'M330,278 L370,278' },
+    { a: 'seed',   b: 'api',    d: 'M150,168 L400,168 L400,250' },
+    { a: 'api',    b: 'integ',  d: 'M510,278 L550,278' },
+    { a: 'integ',  b: 'kafka',  d: 'M690,278 L730,278' },
+    { a: 'kafka',  b: 'batch',  d: 'M870,278 L910,278' },
+    { a: 'bucket', b: 'integ',  d: 'M600,196 L600,250' },
+    { a: 'batch',  b: 'bucket', d: 'M940,250 L940,168 L690,168' },
+    { a: 'batch',  b: 'enab',   d: 'M980,306 L980,400' },
+    { a: 'api',    b: 'es',     d: 'M420,306 L420,428 L550,428' },
+    { a: 'batch',  b: 'es',     d: 'M940,306 L940,360 L620,360 L620,400' },
+    { a: 'es',     b: 'kafka',  d: 'M690,428 L790,428 L790,306' },
+    { a: 'kafka',  b: 'proj',   d: 'M800,250 L800,92' },
+    { a: 'proj',   b: 'mongo',  d: 'M730,64 L690,64' },
+    { a: 'mongo',  b: 'api',    d: 'M550,64 L470,64 L470,250' },
+    { a: 'batch',  b: 'redis',  d: 'M1010,250 L1010,92' },
+    { a: 'redis',  b: 'bff',    d: 'M980,36 L980,14 L260,14 L260,250' }
+  ];
+
+  var ROTULOS = [
+    { x: 698, y: 420, t: 'Outbox (Debezium)' },
+    { x: 818, y: 160, t: 'lê em blocos' },
+    { x: 560, y: 6,   t: 'progresso, em tempo real (SSE)' }
+  ];
+
+  // Fluxos: cada passo tem as ligações (de, para) que o ponto percorre.
+  // modo 'par' = ao mesmo tempo; 'seq' = uma depois da outra.
+  var FLUXOS = [
+    {
+      nome: '1 · Cadastrar no catálogo',
+      passos: [
+        { quem: 'Seed ou usuário', texto: 'Envia o comando CadastrarFundo, já com o primeiro programa, produto e modalidade e com o fluxo e a carga do fundo.', pernas: [['seed', 'api']] },
+        { quem: 'API', texto: 'Valida: nascimento mínimo, fundo com fluxo e carga, códigos únicos entre irmãos e fluxo existente.', pulsa: ['api'] },
+        { quem: 'Event Store', texto: 'Grava os eventos de nascimento dos 4 nós numa única transação.', pernas: [['api', 'es']] },
+        { quem: 'Kafka', texto: 'O Debezium lê o log do Postgres e publica os eventos no Kafka, para quem precisa reagir.', pernas: [['es', 'kafka']] },
+        { quem: 'Projection', texto: 'Consome os eventos e calcula a configuração efetiva de cada nó, com a origem de cada valor.', pernas: [['kafka', 'proj']] },
+        { quem: 'MongoDB', texto: 'Grava a configuração efetiva no banco de leitura.', pernas: [['proj', 'mongo']] }
+      ]
+    },
+    {
+      nome: '2 · Iniciar o fluxo',
+      passos: [
+        { quem: 'Front', texto: 'O usuário escolhe contratos de um mesmo fluxo, marca sucesso ou falha em cada etapa e inicia. O código de retorno viaja com a requisição.', pernas: [['front', 'bff']] },
+        { quem: 'BFF', texto: 'Autentica e autoriza, e repassa para a API.', pernas: [['bff', 'api']] },
+        { quem: 'API', texto: 'Recebe por REST, valida e chama a Integração por REST.', pernas: [['api', 'integ']] },
+        { quem: 'Integração', texto: 'Valida o formato, converte para uma mensagem Avro e publica no Kafka. Responde 202 à API.', pernas: [['integ', 'kafka']] },
+        { quem: 'Spring Batch', texto: 'Consome a mensagem, resolve o fluxo do caminho (por herança), o fixa no contrato e começa pela primeira etapa.', pernas: [['kafka', 'batch']] },
+        { quem: 'Enabler simulado', texto: 'O enabler da etapa atual é chamado (por exemplo, solicitar por REST).', pernas: [['batch', 'enab']] },
+        { quem: 'Enabler simulado', texto: 'Espera um tempo e responde sucesso ou falha, conforme a posição da etapa no cd_retorno.', pernas: [['enab', 'batch']] },
+        { quem: 'Spring Batch', texto: 'Grava EtapaConcluida ou EtapaFalhou no Event Store e publica o progresso. Os passos 6 a 8 se repetem para cada etapa do fluxo, e no fim o contrato é liquidado.', pernas: [['batch', 'es'], ['batch', 'redis']], modo: 'par' },
+        { quem: 'Event Store e Redis', texto: 'O evento é publicado no Kafka, e o BFF lê o progresso do Redis Stream.', pernas: [['es', 'kafka'], ['redis', 'bff']], modo: 'par' },
+        { quem: 'Projection e BFF', texto: 'A Projection consome o evento, e o BFF entrega o progresso ao dashboard por SSE.', pernas: [['kafka', 'proj'], ['bff', 'front']], modo: 'par' },
+        { quem: 'MongoDB', texto: 'A Projection atualiza o banco de leitura.', pernas: [['proj', 'mongo']] },
+        { quem: 'Dashboard', texto: 'O dashboard consulta o novo estado: a API lê do banco de leitura e responde pelo BFF.', pernas: [['mongo', 'api'], ['api', 'bff'], ['bff', 'front']], modo: 'seq' }
+      ]
+    },
+    {
+      nome: '3 · Carga por arquivo',
+      passos: [
+        { quem: 'Bucket', texto: 'O arquivo cai no bucket com o prefixo do caminho (por exemplo, F1/P1/...) e o nome segue a máscara do layout.', nasce: 'bucket' },
+        { quem: 'Integração', texto: 'O S3 avisa pela fila. A Integração identifica o nó pelo prefixo e o layout pela máscara, e valida a estrutura do arquivo.', pernas: [['bucket', 'integ']] },
+        { quem: 'Kafka', texto: 'A Integração publica a mensagem Avro leve ArquivoRecebido, só com o link do arquivo. O conteúdo nunca viaja pelo Kafka.', pernas: [['integ', 'kafka']] },
+        { quem: 'Spring Batch', texto: 'Consome ArquivoRecebido, resolve a carga do nó e a fixa para o arquivo.', pernas: [['kafka', 'batch']] },
+        { quem: 'Bucket', texto: 'Lê o arquivo do bucket em blocos (chunks), no layout configurado.', pernas: [['batch', 'bucket'], ['bucket', 'batch']], modo: 'seq' },
+        { quem: 'Event Store', texto: 'Cada linha vira eventos no stream do contrato. O caminho e o número vêm da própria linha, e contratos que já existem são tratados como duplicados.', pernas: [['batch', 'es']], rajada: 4 },
+        { quem: 'Event Store e Redis', texto: 'Os eventos são publicados no Kafka, e o Spring Batch publica o progresso no Redis Stream.', pernas: [['es', 'kafka'], ['batch', 'redis']], modo: 'par' },
+        { quem: 'Projection e BFF', texto: 'A Projection consome os eventos, e o BFF lê o progresso.', pernas: [['kafka', 'proj'], ['redis', 'bff']], modo: 'par' },
+        { quem: 'MongoDB e Front', texto: 'A Projection atualiza o banco de leitura, e o BFF entrega o progresso ao dashboard por SSE.', pernas: [['proj', 'mongo'], ['bff', 'front']], modo: 'par' }
+      ]
+    }
+  ];
+
+  var svg = document.getElementById('anim-svg');
+  if (!svg) return;
+
+  function el(nome, attrs, pai) {
+    var e = document.createElementNS(NS, nome);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (pai) pai.appendChild(e);
+    return e;
+  }
+
+  // ---- desenha arestas, nós, rótulos e a camada dos pontos ----
+  var camadaArestas = el('g', {}, svg);
+  var arestas = ARESTAS.map(function (a) {
+    var p = el('path', { d: a.d, 'class': 'aresta ' + NOS[a.a].z }, camadaArestas);
+    return { a: a.a, b: a.b, el: p, len: p.getTotalLength() };
+  });
+  ROTULOS.forEach(function (r) {
+    var t = el('text', { x: r.x, y: r.y, 'class': 'rotulo' }, svg);
+    t.textContent = r.t;
+  });
+  var nos = {};
+  Object.keys(NOS).forEach(function (id) {
+    var n = NOS[id];
+    var g = el('g', { 'class': 'no ' + n.z, transform: 'translate(' + n.x + ',' + n.y + ')' }, svg);
+    var gi = el('g', { 'class': 'int' }, g);
+    el('rect', { 'class': 'caixa', width: W, height: H, rx: 12 }, gi);
+    el('rect', { 'class': 'faixa', x: 0, y: 12, width: 5, height: H - 24, rx: 2 }, gi);
+    var t1 = el('text', { 'class': 'nome', x: 16, y: 24 }, gi); t1.textContent = n.nome;
+    var t2 = el('text', { 'class': 'sub', x: 16, y: 43 }, gi); t2.textContent = n.sub;
+    nos[id] = g;
+  });
+  var camadaPontos = el('g', {}, svg);
+
+  function achaAresta(de, para) {
+    for (var i = 0; i < arestas.length; i++) {
+      if (arestas[i].a === de && arestas[i].b === para) return { aresta: arestas[i], dir: 1 };
+      if (arestas[i].a === para && arestas[i].b === de) return { aresta: arestas[i], dir: -1 };
+    }
+    throw new Error('ligação inexistente: ' + de + ' → ' + para);
+  }
+
+  // ---- estado ----
+  var reduz = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var visivel = true;
+  var est = {
+    fluxo: 0, passo: -1, relogio: 0, inicioPasso: 0, fimPasso: 0, concluido: false, quandoConcluiu: 0,
+    rodando: !reduz, autoProximo: !reduz, velocidade: 1, repetir: true,
+    pernas: [], pulsos: []
+  };
+
+  var $abas = document.getElementById('anim-abas');
+  var $legenda = document.getElementById('anim-legenda');
+  var $passos = document.getElementById('anim-passos');
+  var $play = document.getElementById('anim-play');
+
+  function passos() { return FLUXOS[est.fluxo].passos; }
+
+  function pulsa(id) {
+    var g = nos[id];
+    g.classList.remove('pulsa');
+    void g.getBoundingClientRect();
+    g.classList.add('pulsa');
+  }
+
+  function limpaPasso() {
+    while (camadaPontos.firstChild) camadaPontos.removeChild(camadaPontos.firstChild);
+    arestas.forEach(function (a) { a.el.classList.remove('on'); });
+    Object.keys(nos).forEach(function (id) { nos[id].classList.remove('ativo'); });
+    est.pernas = [];
+  }
+
+  function duracao(len) { return Math.max(520, len * 2.6); }
+
+  function irPara(i, comAuto) {
+    var lista = passos();
+    if (i < 0) i = 0;
+    if (i >= lista.length) i = 0;
+    limpaPasso();
+    est.passo = i;
+    est.concluido = false;
+    est.inicioPasso = est.relogio;
+    var p = lista[i];
+    var fim = 0;
+
+    if (p.pernas) {
+      var cursor = 0;
+      var copias = p.rajada || 1;
+      p.pernas.forEach(function (par) {
+        var r = achaAresta(par[0], par[1]);
+        var d = duracao(r.aresta.len);
+        for (var c = 0; c < copias; c++) {
+          var inicio = (p.modo === 'seq' ? cursor : 0) + c * 170;
+          var cabeca = el('circle', { r: 6.5, 'class': 'ponto cabeca ' + NOS[par[0]].z, cx: -50, cy: -50 }, camadaPontos);
+          var rastro = [0, 1, 2].map(function (k) {
+            return el('circle', { r: 5 - k, 'class': 'ponto ' + NOS[par[0]].z, cx: -50, cy: -50, opacity: 0.5 - k * 0.15 }, camadaPontos);
+          });
+          est.pernas.push({ r: r, dir: r.dir, inicio: inicio, dur: d, cabeca: cabeca, rastro: rastro, chegou: false, para: par[1] });
+          fim = Math.max(fim, inicio + d);
+        }
+        r.aresta.el.classList.add('on');
+        if (p.modo === 'seq') cursor += d;
+      });
+    }
+    if (p.nasce) {
+      pulsa(p.nasce);
+      nos[p.nasce].classList.add('ativo');
+      fim = Math.max(fim, 900);
+    }
+    if (p.pulsa) {
+      p.pulsa.forEach(function (id) { pulsa(id); nos[id].classList.add('ativo'); });
+      fim = Math.max(fim, 1000);
+    }
+    est.fimPasso = fim;
+    if (comAuto !== undefined) { est.rodando = true; est.autoProximo = comAuto; }
+    desenhaLegenda();
+  }
+
+  function desenhaLegenda() {
+    var lista = passos();
+    var p = lista[est.passo];
+    $legenda.innerHTML = '<b>Passo ' + (est.passo + 1) + ' de ' + lista.length + ' · ' + p.quem + '</b><br>' + p.texto;
+    Array.prototype.forEach.call($passos.children, function (b, k) {
+      b.className = k === est.passo ? 'atual' : (k < est.passo ? 'feito' : '');
+    });
+    atualizaBotaoPlay();
+  }
+
+  function atualizaBotaoPlay() {
+    $play.textContent = (est.rodando && est.autoProximo) ? '⏸ Pausar' : '▶ Reproduzir';
+  }
+
+  function montaAbasEPassos() {
+    $abas.innerHTML = '';
+    FLUXOS.forEach(function (f, k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = f.nome;
+      b.setAttribute('aria-selected', k === est.fluxo ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        est.fluxo = k;
+        Array.prototype.forEach.call($abas.children, function (x, j) { x.setAttribute('aria-selected', j === k ? 'true' : 'false'); });
+        montaPassos();
+        irPara(0, true);
+      });
+      $abas.appendChild(b);
+    });
+    montaPassos();
+  }
+
+  function montaPassos() {
+    $passos.innerHTML = '';
+    passos().forEach(function (p, k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = String(k + 1); b.title = p.quem;
+      b.setAttribute('aria-label', 'Ir ao passo ' + (k + 1) + ': ' + p.quem);
+      b.addEventListener('click', function () { irPara(k, false); });
+      $passos.appendChild(b);
+    });
+  }
+
+  function suave(u) { return u * u * (3 - 2 * u); }
+
+  function desenhaPernas(dt) {
+    var t = est.relogio - est.inicioPasso;
+    est.pernas.forEach(function (l) {
+      var u = (t - l.inicio) / l.dur;
+      if (u <= 0) { return; }
+      if (u >= 1) {
+        l.cabeca.setAttribute('cx', -50); l.cabeca.setAttribute('cy', -50);
+        l.rastro.forEach(function (c) { c.setAttribute('cx', -50); c.setAttribute('cy', -50); });
+        if (!l.chegou) { l.chegou = true; pulsa(l.para); }
+        return;
+      }
+      var e = suave(u);
+      var comp = l.r.aresta.len;
+      var pos = l.dir === 1 ? e * comp : (1 - e) * comp;
+      var pt = l.r.aresta.el.getPointAtLength(pos);
+      l.cabeca.setAttribute('cx', pt.x); l.cabeca.setAttribute('cy', pt.y);
+      l.rastro.forEach(function (c, k) {
+        var q = pos - l.dir * (k + 1) * 9;
+        q = Math.max(0, Math.min(comp, q));
+        var pr = l.r.aresta.el.getPointAtLength(q);
+        c.setAttribute('cx', pr.x); c.setAttribute('cy', pr.y);
+      });
+    });
+  }
+
+  var ultimo = performance.now();
+  function quadro(agora) {
+    var dt = Math.min(100, agora - ultimo);
+    ultimo = agora;
+    if (est.rodando && visivel && est.passo >= 0) {
+      est.relogio += dt * est.velocidade;
+      desenhaPernas(dt);
+      var decorrido = est.relogio - est.inicioPasso;
+      if (!est.concluido && decorrido >= est.fimPasso) {
+        est.concluido = true;
+        est.quandoConcluiu = est.relogio;
+        est.pernas.forEach(function (l) { if (!l.chegou) { l.chegou = true; pulsa(l.para); } });
+      }
+      if (est.concluido && est.autoProximo && est.relogio - est.quandoConcluiu >= 450) {
+        var ultimoPasso = est.passo >= passos().length - 1;
+        if (ultimoPasso && !est.repetir) {
+          est.rodando = false; est.autoProximo = false; atualizaBotaoPlay();
+        } else if (ultimoPasso && est.relogio - est.quandoConcluiu < 1400) {
+          // pausa um pouco mais no fim, antes de recomeçar
+        } else {
+          irPara(est.passo + 1);
+        }
+      }
+    }
+    requestAnimationFrame(quadro);
+  }
+
+  // ---- controles ----
+  document.getElementById('anim-play').addEventListener('click', function () {
+    if (est.rodando && est.autoProximo) {
+      est.rodando = false;
+    } else {
+      est.rodando = true; est.autoProximo = true;
+      if (est.concluido && est.passo >= passos().length - 1) irPara(0);
+    }
+    atualizaBotaoPlay();
+  });
+  document.getElementById('anim-prox').addEventListener('click', function () {
+    irPara(est.passo >= passos().length - 1 ? 0 : est.passo + 1, false);
+  });
+  document.getElementById('anim-ant').addEventListener('click', function () {
+    irPara(est.passo <= 0 ? passos().length - 1 : est.passo - 1, false);
+  });
+  document.getElementById('anim-reiniciar').addEventListener('click', function () { irPara(0, true); });
+  document.getElementById('anim-vel').addEventListener('change', function (e) { est.velocidade = parseFloat(e.target.value); });
+  document.getElementById('anim-repetir').addEventListener('change', function (e) { est.repetir = e.target.checked; });
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (itens) { visivel = itens[0].isIntersecting; }, { threshold: 0.25 })
+      .observe(document.querySelector('.anim-palco'));
+  }
+
+  montaAbasEPassos();
+  irPara(0);
+  requestAnimationFrame(quadro);
+})();
+</script>
+</body>
+</html>
