@@ -197,7 +197,7 @@
   <h1>Event Arch</h1>
   <p>Teste arquitetural de um sistema de contratos hierárquicos, com Event Sourcing, CQRS e integrações simuladas. Este documento mostra o que está definido até agora.</p>
   <div class="meta">
-    <span class="pill">Atualizado em 28/11/2026</span>
+    <span class="pill">Atualizado em 01/12/2026</span>
     <span class="pill">Go · Kotlin (Spring Batch) · React</span>
     <span class="pill">Em implementação</span>
   </div>
@@ -272,7 +272,7 @@
       <div class="comp"><h4>Integração <small>Go</small> <span class="tag t-ok">definido</span></h4>
         <p><b>Valida</b> as entradas (por exemplo, o layout do arquivo posicional), recebe <b>REST</b> (inclusive a chamada vinda da API) e <b>arquivos posicionais</b> (pelo bucket) e <b>converte tudo para mensagens Avro no Kafka</b>. Webhook fica para depois.</p></div>
       <div class="comp"><h4>Bucket S3 + fila SQS <small>AWS Emulator</small> <span class="tag t-ok">definido</span></h4>
-        <p>O arquivo cai no bucket e o S3 avisa por uma fila de notificação. O prefixo da chave indica o nó do catálogo e a máscara do nome indica o layout.</p></div>
+        <p>O arquivo cai no bucket e o S3 avisa por uma fila de notificação, com fila morta (DLQ) após 3 tentativas. A fila tem uma política que autoriza o S3 a escrever nela: sem ela, o emulador recusa a notificação, como a AWS real. O prefixo da chave indica o nó do catálogo e a máscara do nome indica o layout. A fila também recebe um <code>s3:TestEvent</code> quando a notificação é configurada, e o consumidor precisa ignorá-lo.</p></div>
     </div>
 
     <div class="card zona z-carga">
@@ -599,10 +599,12 @@
     <div class="card">
       <h3 style="margin-top:0">Infraestrutura</h3>
       <ul class="limpa">
-        <li>Tudo é provisionado com Terraform.</li>
-        <li>Os serviços da AWS (bucket e fila) rodam no AWS Emulator, da própria AWS.</li>
-        <li>Os componentes rodam em Docker e em Kubernetes local (kind).</li>
-        <li>O EKS fica fora do escopo: o kind já cobre o Kubernetes e a nuvem real tem custo.</li>
+        <li>Tudo é provisionado com Terraform, em quatro módulos independentes aplicados em ordem: <code>00-cluster</code> (kind), <code>10-platform</code> (AWS Emulator), <code>20-aws</code> (bucket, filas e notificação) e <code>30-apps</code> (os 5 serviços).</li>
+        <li>Os serviços da AWS (bucket e fila) rodam no AWS Emulator, da própria AWS, que imita a API da AWS sem falar com a nuvem.</li>
+        <li>Os componentes rodam em Docker e em Kubernetes local (kind). A infraestrutura de apoio fica no namespace <code>platform</code> e os serviços no <code>apps</code>.</li>
+        <li>As imagens entram no cluster por <code>kind load</code>, e cada serviço é exposto por NodePort nas portas 8080 a 8084 (emulador em 9297).</li>
+        <li>O Docker precisa estar em cgroup v2: em cgroup v1 o kubelet não sobe e o kind falha.</li>
+        <li>O EKS fica fora do escopo agora. Ele é o destino futuro do fluxo de produção (registry, CI, estado remoto e GitOps), de forma efêmera e só com orçamento.</li>
         <li>IAM é estudado à parte, num laboratório na AWS real com S3 e SQS, fora do sistema.</li>
       </ul>
     </div>
@@ -616,7 +618,7 @@
   <p class="lead">Do mais simples ao mais pesado, uma fatia por vez. O que ficou para depois está em <code>docs/backlog-futuro.md</code>.</p>
   <div class="tw"><table>
     <tr><th>Fase</th><th>O que entra</th><th>O que se aprende</th></tr>
-    <tr><td><b>0</b> · Estrutura</td><td><code>go.work</code>, rotas com <code>net/http</code> e <code>/health</code> em cada serviço Go, Dockerfiles, e o spike da infraestrutura local (kind, AWS Emulator e Terraform criando bucket, fila e notificação)</td><td>Layout de projeto em Go, módulos, Docker e Terraform</td></tr>
+    <tr><td><b>0</b> · Estrutura <span class="tag t-def">em andamento</span></td><td><code>go.work</code>, rotas com <code>net/http</code> e <code>/health</code> em cada serviço Go, Spring Batch em Kotlin, Dockerfiles, e a infraestrutura local (kind, AWS Emulator e Terraform criando bucket, fila e notificação). Spike da notificação S3 para SQS validado. Faltam os scripts <code>up</code> e <code>down</code>. Passo a passo em <code>docs/fase-0.md</code></td><td>Layout de projeto em Go, módulos, Docker e Terraform</td></tr>
     <tr><td><b>1</b> · Documentação <span class="tag t-ok">concluída</span></td><td>Catálogo de teste, enablers simulados, ADRs 001 a 006 e backlog</td><td>Modelar o domínio antes do código</td></tr>
     <tr><td><b>2</b> · Domínio do catálogo</td><td>Nó, nível, fluxos e resolução da configuração efetiva, com testes de tabela</td><td>Structs, interfaces, erros e testes em Go</td></tr>
     <tr><td><b>3</b> · Event Store e comandos</td><td>Tabela de eventos no Postgres, concorrência otimista, comandos do catálogo na API e o seed</td><td>Event Sourcing</td></tr>
@@ -633,13 +635,11 @@
   <h2>Estado do repositório</h2>
   <p class="lead">O que existe hoje na pasta do projeto.</p>
   <div class="grid g3">
-    <div class="card"><h3 style="margin-top:0"><code>app/api</code></h3><p style="margin:0;color:var(--muted)">Go com <code>/health</code>. Pastas de domínio, aplicação e infraestrutura criadas, ainda sem código.</p></div>
-    <div class="card"><h3 style="margin-top:0"><code>app/bff</code></h3><p style="margin:0;color:var(--muted)">Go com <code>/health</code>.</p></div>
-    <div class="card"><h3 style="margin-top:0"><code>app/integration</code></h3><p style="margin:0;color:var(--muted)">Apenas um programa de teste que escreve uma linha no log.</p></div>
-    <div class="card"><h3 style="margin-top:0"><code>app/batch</code> · <code>app/projection</code></h3><p style="margin:0;color:var(--muted)">Pastas vazias. O <code>batch</code> receberá o projeto Spring Batch em Kotlin, com Gradle (Kotlin DSL) e JVM 25.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>app/api</code> · <code>bff</code> · <code>integration</code> · <code>projection</code></h3><p style="margin:0;color:var(--muted)">Módulos Go ligados pelo <code>go.work</code> da raiz, cada um com <code>GET /health</code> em <code>net/http</code>, teste de tabela e Dockerfile com imagem final distroless. Portas 8080 a 8083.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>app/batch</code></h3><p style="margin:0;color:var(--muted)">Spring Batch em Kotlin, com Gradle (Kotlin DSL), versões em <code>libs.versions.toml</code> e JVM 25. Sobe na porta 8084 e responde <code>/actuator/health</code>; os jobs ainda não existem.</p></div>
     <div class="card"><h3 style="margin-top:0"><code>infra/aws-emulator</code></h3><p style="margin:0;color:var(--muted)">Dockerfile do AWS Emulator.</p></div>
-    <div class="card"><h3 style="margin-top:0"><code>infra/terraform</code></h3><p style="margin:0;color:var(--muted)">Pasta vazia.</p></div>
-    <div class="card"><h3 style="margin-top:0"><code>docs</code></h3><p style="margin:0;color:var(--muted)">Este documento, o catálogo de teste, os enablers simulados, os ADRs 001 a 006 e o backlog.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>infra/terraform</code></h3><p style="margin:0;color:var(--muted)">Os módulos <code>00-cluster</code>, <code>10-platform</code>, <code>20-aws</code> e <code>30-apps</code>, mais um script de diagnóstico que reproduz a criação do cluster quando ela falha.</p></div>
+    <div class="card"><h3 style="margin-top:0"><code>docs</code></h3><p style="margin:0;color:var(--muted)">Este documento, o passo a passo da fase 0, o catálogo de teste, os enablers simulados, os ADRs 001 a 006 e o backlog.</p></div>
   </div>
 </section>
 

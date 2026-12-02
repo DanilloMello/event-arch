@@ -38,10 +38,11 @@ Lista do que foi deixado para depois, para não esquecermos. Cada item tem o mot
 
 | # | Item | Por que ficou para depois | Quando retomar |
 |---|---|---|---|
-| DT-16 | Laboratório de IAM na AWS real, com S3 e SQS, fora do sistema | Estudo paralelo, não bloqueia nada | Quando quiser (abrir a conta só nessa hora, por causa do prazo dos créditos) |
+| DT-16 | Laboratório de IAM na AWS real, com S3 e SQS, fora do sistema. Inclui o acesso que o DT-22 vai precisar: o CI publicando no ECR e o Terraform usando estado em S3, sem chave fixa | Estudo paralelo, não bloqueia nada | Quando quiser (abrir a conta só nessa hora, por causa do prazo dos créditos) |
 | DT-17 | Certificações AWS | Depois do projeto de teste | Depois do núcleo |
 | DT-18 | Versão do projeto com serviços reais da AWS, em repositório separado (por exemplo, EventBridge e Step Functions no lugar de Kafka e Spring Batch), e comparação do nosso motor de fluxos com motores prontos (Temporal, Camunda, Conductor) | Para o portfólio, com comparação de trade-offs. Nenhum desses motores resolve a herança pela hierarquia, que continua no catálogo | Depois das certificações, mantendo adaptadores finos e um ADR de alternativas consideradas |
-| DT-19 | Experimento com EKS | O kind já cobre o Kubernetes e o EKS custa dinheiro | Só com orçamento definido e o Terraform destruindo tudo ao final |
+| DT-19 | Experimento com EKS, como destino do fluxo de produção do DT-22 | O kind já cobre o Kubernetes e o EKS custa dinheiro | Depois do DT-22 funcionando no kind, só com orçamento definido e o Terraform destruindo tudo ao final |
+| DT-22 | Migração do provisionamento local para o fluxo de produção, em etapas: registry de imagens no lugar do `kind load` (começando por um registry local), pipeline de build e publicação por CI com tag pelo hash do commit, estado remoto do Terraform com lock e ambientes separados, pipeline de infra com `plan` na revisão e `apply` após aprovação, deploy das aplicações por GitOps (Argo CD ou Flux) separado da infraestrutura e segredos fora do código | Hoje o `up.sh` com `kind load` e estado local serve ao estudo, mas é um cenário não produtivo. Aprender o fluxo real evita ficar preso a ele | Depois da fase 0 estável e do núcleo. Começar pelo registry local e pelo pipeline de build, que não custam nada. ECR e estado em S3 só junto com o DT-16 ou o DT-19, quando houver conta e orçamento |
 
 ## Validações técnicas cedo (spikes)
 
@@ -49,7 +50,6 @@ Não são "para depois", mas precisam acontecer antes de depender do que ainda n
 
 | # | Item | O que verificar |
 |---|---|---|
-| SP-01 | AWS Emulator no kind, com Terraform | Se o emulador sobe no kind, se o Terraform cria bucket, fila e notificação nele, e se o arquivo vira mensagem na fila |
 | SP-02 | Arquivo grande no emulador | O estado fica em memória, então confirmar o consumo ao receber um arquivo de, por exemplo, 500 MB |
 | SP-03 | Debezium no kind | Postgres com `wal_level=logical`, Kafka Connect e publicação do outbox |
 | SP-04 | Schema Registry no kind | Avro entre Go e Kotlin |
