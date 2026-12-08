@@ -327,19 +327,19 @@ aws $ep sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wai
 
 ## Roteiro
 
-Do mais simples ao mais pesado, uma fatia por vez. Cada fase ganha um guia passo a passo em `docs/fase-<n>.md` quando começa.
+Do mais simples ao mais pesado, uma fatia por vez. Cada fase ganha um guia passo a passo em `docs/fase-<n>.md` quando começa. A partir da fase 3, cada fase também acrescenta recursos do Kubernetes, para o cluster crescer junto com o sistema.
 
 | Fase | Status | O que entra | O que põe à prova |
 |---|:---:|---|---|
 | **0 · Estrutura** | 🟡 finalizando | Módulos Go, Spring Batch em Kotlin, Dockerfiles, kind, AWS Emulator, Terraform, `up`/`down` | Infra local reproduzível; S3 → SQS no emulador |
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
 | **2 · Domínio do catálogo** | ⬜ | Nós, níveis, fluxos e resolução da configuração efetiva, com testes de tabela | A herança calcula exatamente o que o catálogo de teste espera |
-| **3 · Event Store e comandos** | ⬜ | Tabela de eventos, concorrência otimista, comandos do catálogo e seed | Event Sourcing; conflitos de versão como erro esperado |
-| **4 · Publicação e leitura** | ⬜ | Debezium, Kafka, Projection e MongoDB | Outbox por CDC sem escrita dupla; CQRS eventual |
-| **5 · Processamento do contrato** | ⬜ | Jobs do Spring Batch, estados do contrato, enablers guiados pelo `cd_retorno` | Fluxos dinâmicos fixados no contrato |
-| **6 · Entrada e carga** | ⬜ | Integração com Avro e Schema Registry, bucket, leitura em chunks, gerador de arquivos | Claim check; idempotência na entrega "pelo menos uma vez" |
-| **7 · Tempo real e front** | ⬜ | Redis Stream, SSE, autenticação no BFF, montagem de cenário e dashboard | Streaming até o cliente |
-| **8 · Observabilidade e RAG** | ⬜ | Métricas, traces entre serviços e uma camada de RAG sobre o sistema | Operar e explicar o sistema |
+| **3 · Event Store e comandos** | ⬜ | Tabela de eventos, concorrência otimista, comandos do catálogo e seed. **K8s:** StatefulSet com PVC, ConfigMap e Secret, liveness e startup probes, seed como Job | Event Sourcing; conflitos de versão como erro esperado |
+| **4 · Publicação e leitura** | ⬜ | Debezium, Kafka, Projection e MongoDB. **K8s:** Strimzi por Helm (operador e CRDs), requests e limits | Outbox por CDC sem escrita dupla; CQRS eventual |
+| **5 · Processamento do contrato** | ⬜ | Jobs do Spring Batch, estados do contrato, enablers guiados pelo `cd_retorno`. **K8s:** JVM dentro do limite do container, desligamento gracioso | Fluxos dinâmicos fixados no contrato |
+| **6 · Entrada e carga** | ⬜ | Integração com Avro e Schema Registry, bucket, leitura em chunks, gerador de arquivos. **K8s:** metrics-server, HPA, rollout e rollback | Claim check; idempotência na entrega "pelo menos uma vez" |
+| **7 · Tempo real e front** | ⬜ | Redis Stream, SSE, autenticação no BFF, montagem de cenário e dashboard. **K8s:** Gateway API no lugar dos NodePorts, NetworkPolicy | Streaming até o cliente |
+| **8 · Observabilidade e RAG** | ⬜ | Métricas, traces entre serviços e uma camada de RAG sobre o sistema. **K8s:** kube-prometheus-stack, ServiceMonitor, RBAC mínimo | Operar e explicar o sistema |
 
 ---
 

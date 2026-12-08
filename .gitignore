@@ -1,3 +1,10 @@
-.terraform
+# Terraform: estado e cache locais (o .terraform.lock.hcl continua versionado)
+.terraform/
 *.tfstate
 *.tfstate.*
+
+# kubeconfig gravado pelo provider do kind (traz a chave do admin do cluster)
+infra/terraform/*/event-arch-config
+
+# sobras de build
+target/

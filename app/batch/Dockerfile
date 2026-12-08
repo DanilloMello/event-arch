@@ -10,6 +10,3 @@ FROM eclipse-temurin:25-jre
 COPY --from=build /src/build/libs/*.jar /app.jar
 EXPOSE 8084
 ENTRYPOINT ["java", "-jar", "/app.jar"]
-
-
-

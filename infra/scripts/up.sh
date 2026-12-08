@@ -29,10 +29,13 @@ kind export kubeconfig --name event-arch
 
 docker build -t event-arch/aws-emulator:dev ../aws-emulator
 images=(event-arch/aws-emulator:dev)
-for svc in api bff integration projection batch; do
-    docker build -t "event-arch/$svc:dev" "../../app/$svc"
+for svc in api bff integration projection; do
+    docker build -f "../../app/$svc/Dockerfile" -t "event-arch/$svc:dev" ../../
     images+=("event-arch/$svc:dev")
 done
+docker build -t "event-arch/batch:dev" ../../app/batch
+images+=(event-arch/batch:dev)
+
 kind load docker-image --name event-arch "${images[@]}"
 
 tf 10-platform init -input=false

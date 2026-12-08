@@ -1,0 +1,5 @@
+.git
+infra
+docs
+app/batch
+*.md

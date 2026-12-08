@@ -197,7 +197,7 @@
   <h1>Event Arch</h1>
   <p>Teste arquitetural de um sistema de contratos hierárquicos, com Event Sourcing, CQRS e integrações simuladas. Este documento mostra o que está definido até agora.</p>
   <div class="meta">
-    <span class="pill">Atualizado em 01/12/2026</span>
+    <span class="pill">Atualizado em 08/12/2026</span>
     <span class="pill">Go · Kotlin (Spring Batch) · React</span>
     <span class="pill">Em implementação</span>
   </div>
@@ -603,6 +603,8 @@
         <li>Os serviços da AWS (bucket e fila) rodam no AWS Emulator, da própria AWS, que imita a API da AWS sem falar com a nuvem.</li>
         <li>Os componentes rodam em Docker e em Kubernetes local (kind). A infraestrutura de apoio fica no namespace <code>platform</code> e os serviços no <code>apps</code>.</li>
         <li>As imagens entram no cluster por <code>kind load</code>, e cada serviço é exposto por NodePort nas portas 8080 a 8084 (emulador em 9297).</li>
+        <li>Os objetos do Kubernetes continuam no Terraform, pelo provider <code>kubernetes</code>. Componentes de terceiros, como o operador do Kafka, entram por Helm, com <code>helm_release</code>.</li>
+        <li>A partir da fase 3, configuração fica em ConfigMap e senhas em Secret, nunca na imagem nem no código.</li>
         <li>O Docker precisa estar em cgroup v2: em cgroup v1 o kubelet não sobe e o kind falha.</li>
         <li>O EKS fica fora do escopo agora. Ele é o destino futuro do fluxo de produção (registry, CI, estado remoto e GitOps), de forma efêmera e só com orçamento.</li>
         <li>IAM é estudado à parte, num laboratório na AWS real com S3 e SQS, fora do sistema.</li>
@@ -615,18 +617,18 @@
 <!-- ============ ROTEIRO ============ -->
 <section id="roteiro">
   <h2>Roteiro</h2>
-  <p class="lead">Do mais simples ao mais pesado, uma fatia por vez. O que ficou para depois está em <code>docs/backlog-futuro.md</code>.</p>
+  <p class="lead">Do mais simples ao mais pesado, uma fatia por vez. A partir da fase 3, cada fase também acrescenta recursos do Kubernetes, para o estudo do cluster avançar junto com o sistema. O que ficou para depois está em <code>docs/backlog-futuro.md</code>.</p>
   <div class="tw"><table>
     <tr><th>Fase</th><th>O que entra</th><th>O que se aprende</th></tr>
     <tr><td><b>0</b> · Estrutura <span class="tag t-def">em andamento</span></td><td><code>go.work</code>, rotas com <code>net/http</code> e <code>/health</code> em cada serviço Go, Spring Batch em Kotlin, Dockerfiles, e a infraestrutura local (kind, AWS Emulator e Terraform criando bucket, fila e notificação). Spike da notificação S3 para SQS validado. Faltam os scripts <code>up</code> e <code>down</code>. Passo a passo em <code>docs/fase-0.md</code></td><td>Layout de projeto em Go, módulos, Docker e Terraform</td></tr>
     <tr><td><b>1</b> · Documentação <span class="tag t-ok">concluída</span></td><td>Catálogo de teste, enablers simulados, ADRs 001 a 006 e backlog</td><td>Modelar o domínio antes do código</td></tr>
     <tr><td><b>2</b> · Domínio do catálogo</td><td>Nó, nível, fluxos e resolução da configuração efetiva, com testes de tabela</td><td>Structs, interfaces, erros e testes em Go</td></tr>
-    <tr><td><b>3</b> · Event Store e comandos</td><td>Tabela de eventos no Postgres, concorrência otimista, comandos do catálogo na API e o seed</td><td>Event Sourcing</td></tr>
-    <tr><td><b>4</b> · Publicação e leitura</td><td>Debezium no Kafka Connect, Kafka, Projection e MongoDB com a configuração efetiva</td><td>Outbox com CDC, CQRS</td></tr>
-    <tr><td><b>5</b> · Processamento do contrato</td><td>Projeto Spring Batch, estados do contrato, enablers simulados guiados pelo <code>cd_retorno</code></td><td>Spring Batch, eventos em Kotlin</td></tr>
-    <tr><td><b>6</b> · Entrada e carga</td><td>Integração (REST e posicional para Avro, com Schema Registry), bucket e notificação, leitura em chunks e gerador de arquivos de teste</td><td>Avro, leitura em streaming, concorrência em Go</td></tr>
-    <tr><td><b>7</b> · Tempo real e front</td><td>Progresso por Redis Stream e SSE, autenticação no BFF, tela de início do fluxo (montagem do cenário) e dashboard</td><td>Streaming até o cliente</td></tr>
-    <tr><td><b>8</b> · Observabilidade e RAG</td><td>Métricas, rastreamento entre serviços e a camada de RAG</td><td>Operar o sistema</td></tr>
+    <tr><td><b>3</b> · Event Store e comandos</td><td>Tabela de eventos no Postgres, concorrência otimista, comandos do catálogo na API e o seed<br><b>Kubernetes:</b> PostgreSQL em StatefulSet com volume persistente (PVC); conexão da API por ConfigMap e senha por Secret; liveness em todos os serviços e startup probe no batch; o seed roda como Job</td><td>Event Sourcing · StatefulSet, volumes, ConfigMap, Secret, probes e Job</td></tr>
+    <tr><td><b>4</b> · Publicação e leitura</td><td>Debezium no Kafka Connect, Kafka, Projection e MongoDB com a configuração efetiva<br><b>Kubernetes:</b> Kafka e Kafka Connect pelo operador Strimzi, instalado com Helm (<code>helm_release</code> no Terraform); MongoDB em StatefulSet; requests e limits em todos os pods</td><td>Outbox com CDC, CQRS · Helm, operadores e CRDs, requests e limits</td></tr>
+    <tr><td><b>5</b> · Processamento do contrato</td><td>Projeto Spring Batch, estados do contrato, enablers simulados guiados pelo <code>cd_retorno</code><br><b>Kubernetes:</b> memória da JVM ajustada ao limite do container; desligamento gracioso (<code>preStop</code> e <code>terminationGracePeriodSeconds</code>) para não perder o chunk em andamento; réplicas do batch conforme as partições do Kafka</td><td>Spring Batch, eventos em Kotlin · OOMKilled, classes de QoS e desligamento gracioso</td></tr>
+    <tr><td><b>6</b> · Entrada e carga</td><td>Integração (REST e posicional para Avro, com Schema Registry), bucket e notificação, leitura em chunks e gerador de arquivos de teste<br><b>Kubernetes:</b> metrics-server e HPA na Integração, medidos com cargas grandes; estratégia de rolling update e rollback</td><td>Avro, leitura em streaming, concorrência em Go · escala automática, rollout e rollback</td></tr>
+    <tr><td><b>7</b> · Tempo real e front</td><td>Progresso por Redis Stream e SSE, autenticação no BFF, tela de início do fluxo (montagem do cenário) e dashboard<br><b>Kubernetes:</b> Gateway API na frente do front e do BFF, no lugar dos NodePorts (implementação <span class="tag t-def">a definir</span>); NetworkPolicy limitando quem fala com quem</td><td>Streaming até o cliente · entrada HTTP no cluster e isolamento de rede</td></tr>
+    <tr><td><b>8</b> · Observabilidade e RAG</td><td>Métricas, rastreamento entre serviços e a camada de RAG<br><b>Kubernetes:</b> kube-prometheus-stack por Helm, com ServiceMonitor para cada serviço; OpenTelemetry Collector; ServiceAccount e RBAC mínimos para o que lê a API do cluster</td><td>Operar o sistema · monitorar o cluster, ServiceAccount e RBAC</td></tr>
   </table></div>
 </section>
 
